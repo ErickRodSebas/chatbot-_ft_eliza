@@ -1,8 +1,11 @@
 import socket
 import re
 import unicodedata
+import random
 
-# 50 preguntas sobre  mi
+# =========================
+#   Conocimientos (tuyos)
+# =========================
 conocimientos = {
     "como te llamas?": "Me llamo Erick.",
     "cual es tu nombre completo?": "Erick Sebastian Rodriguez Corona.",
@@ -58,7 +61,9 @@ conocimientos = {
     "que quieres para tu vida?": "Una familia, estabilidad y trascender con lo que hago."
 }
 
-# Utilidades: normalizar y diccionario
+# =========================
+#   Utilidades de texto
+# =========================
 def quitar_acentos(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s)
                    if unicodedata.category(c) != "Mn")
@@ -66,33 +71,22 @@ def quitar_acentos(s: str) -> str:
 def normaliza_texto(s: str) -> str:
     s = s.lower()
     s = quitar_acentos(s)
-    # quitar signos que no aportan en preguntas
     s = re.sub(r"[¿?¡!.,;:()\[\]{}]", "", s)
     s = re.sub(r"\s+", " ", s).strip()
     return s
 
-# Mapa normalizado para consultas flexibles
 conocimientos_norm = { normaliza_texto(k): v for k, v in conocimientos.items() }
 
-# Operaciones y numeros del 0–10 con palabras
+# =========================
+#   Aritmética simple 0–10
+# =========================
 NUMS = {
     "cero": 0, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4,
     "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10
 }
-OPS = {
-    "+": "+", "mas": "+", "menos": "-", "-": "-",
-    "por": "*", "x": "*", "*": "*",
-    "entre": "/", "/": "/"
-}
-
-def _to_num(tok: str):
-    if tok.isdigit():
-        n = int(tok)
-        return n if 0 <= n <= 10 else None
-    return NUMS.get(tok)
+OPS = { "+": "+", "mas": "+", "menos": "-", "-": "-", "por": "*", "x": "*", "*": "*", "entre": "/", "/": "/" }
 
 def resolver_operacion(frase: str) -> str | None:
-    #Soporta 0-10
     t = normaliza_texto(frase)
     tokens = t.split()
     if not tokens:
@@ -112,35 +106,107 @@ def resolver_operacion(frase: str) -> str | None:
         a = to_num(tokens[i])
         if a is None:
             continue
-        # Operador después del primer número
         for j in range(i + 1, n):
             op = to_op(tokens[j])
             if not op:
                 continue
-            # Segundo número después del operador
             for k in range(j + 1, n):
                 b = to_num(tokens[k])
                 if b is None:
                     continue
-                # Calcula
-                if op == "+":
-                    return str(a + b)
-                if op == "-":
-                    return str(a - b)
-                if op == "*":
-                    return str(a * b)
+                if op == "+": return str(a + b)
+                if op == "-": return str(a - b)
+                if op == "*": return str(a * b)
                 if op == "/":
-                    if b == 0:
-                        return "Error: división entre cero."
+                    if b == 0: return "Error: división entre cero."
                     return str(a / b)
     return None
 
+# =========================
+#   ELIZA (es-DOCTOR)
+# =========================
+REFLECTIONS = [
+    (r"\byo soy\b", "tú eres"),
+    (r"\byo estoy\b", "tú estás"),
+    (r"\byo\b", "tú"),
+    (r"\bme\b", "te"),
+    (r"\bmi\b", "tu"),
+    (r"\bmio\b", "tuyo"),
+    (r"\bmios\b", "tuyos"),
+    (r"\bmia\b", "tuya"),
+    (r"\bmias\b", "tuyas"),
+    (r"\bmis\b", "tus"),
+    (r"\btú eres\b", "yo soy"),
+    (r"\btú estás\b", "yo estoy"),
+    (r"\btus\b", "mis"),
+    (r"\btu\b", "mi"),
+    (r"\btú\b", "yo"),
+]
 
-# Servidor TCP
-HOST = '127.0.0.1'
+RULES = [
+    (r".*\bme siento\b(.*)", [
+        "Entiendo. ¿Por qué te sientes{X}?",
+        "¿Qué crees que provoca que te sientas{X}?",
+        "Cuando te sientes{X}, ¿qué sueles hacer?"
+    ]),
+    (r".*\bnecesito\b(.*)", [
+        "¿Por qué necesitas{X}?",
+        "¿Qué cambiaría si obtuvieras{X}?",
+        "¿Crees que realmente te ayudaría{X}?"
+    ]),
+    (r".*\bestoy\b(.*)", [
+        "¿Desde cuándo estás{X}?",
+        "¿Qué te hace sentir estar{X}?",
+        "¿Qué significado tiene para ti estar{X}?"
+    ]),
+    (r".*\bporque\b(.*)", [
+        "¿Esa es la razón principal?",
+        "¿Podría haber otra razón además de esa?",
+        "¿Qué te hace estar seguro de eso?"
+    ]),
+    (r".*\b(hol[ae]|buen[oa]s?)\b.*", [
+        "Hola, cuéntame, ¿qué te trae por aquí?",
+        "Hola. ¿Sobre qué te gustaría hablar hoy?"
+    ]),
+    (r".*\b(eres|estás)\b(.*)", [
+        "Hablemos de ti: ¿qué te hace pensar eso?",
+        "Interesante. ¿Cómo llegaste a esa conclusión?"
+    ]),
+    (r".*", [
+        "Cuéntame más.",
+        "¿Puedes profundizar un poco?",
+        "¿Qué más se te viene a la mente?",
+        "¿Cómo te hace sentir eso?"
+    ])
+]
+
+def _reflect(text: str) -> str:
+    out = text
+    for pat, sub in REFLECTIONS:
+        out = re.sub(pat, sub, out, flags=re.IGNORECASE)
+    return out
+
+def eliza_responder(user_text: str) -> str:
+    s = user_text.strip()
+    for pattern, responses in RULES:
+        m = re.match(pattern, s, re.IGNORECASE)
+        if m:
+            X = ""
+            if m.groups():
+                captured = m.group(1).strip()
+                if captured:
+                    X = " " + _reflect(captured)
+            return random.choice(responses).replace("{X}", X)
+    return "¿Puedes explicarlo de otra forma?"
+
+# =========================
+#   Servidor TCP
+# =========================
+HOST = "127.0.0.1"
 PUERTO = 12345
 
 servidor = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+servidor.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 servidor.bind((HOST, PUERTO))
 servidor.listen(1)
 print(f"Servidor escuchando en el puerto {PUERTO}...")
@@ -148,20 +214,26 @@ print(f"Servidor escuchando en el puerto {PUERTO}...")
 while True:
     cliente, addr = servidor.accept()
     print(f"Conexión desde {addr}")
-    while True:
-        data = cliente.recv(1024)
-        if not data:
-            break
-        pregunta = data.decode('utf-8')
+    try:
+        while True:
+            data = cliente.recv(1024)
+            if not data:
+                break
+            pregunta = data.decode("utf-8").strip()
 
-        # Intentar operación
-        res = resolver_operacion(pregunta)
-        if res is not None:
-            respuesta = f"El resultado es {res}"
-        else:
-            # Flexible a acentos y signos
+            # 1) Operación
+            res = resolver_operacion(pregunta)
+            if res is not None:
+                cliente.send(f"El resultado es {res}".encode("utf-8"))
+                continue
+
+            # 2) Conocimientos
             key = normaliza_texto(pregunta)
-            respuesta = conocimientos_norm.get(key, "No sé la respuesta a eso.")
+            if key in conocimientos_norm:
+                cliente.send(conocimientos_norm[key].encode("utf-8"))
+                continue
 
-        cliente.send(respuesta.encode('utf-8'))
-    cliente.close()
+            # 3) Fallback: ELIZA
+            cliente.send(eliza_responder(pregunta).encode("utf-8"))
+    finally:
+        cliente.close()

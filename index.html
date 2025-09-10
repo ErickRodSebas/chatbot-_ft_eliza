@@ -239,8 +239,8 @@
     // =============================
     // Configuración / Mock
     // =============================
-    const USE_WEBSOCKET = false; // Ponlo en true cuando tengas un puente WS
-    const WS_URL = "ws://127.0.0.1:12346"; // Tu servidor WebSocket (proxy del TCP 12345)
+    const USE_WEBSOCKET = true; // Ponlo en true cuando tengas un puente WS
+    const WS_URL = "ws://127.0.0.1:12346"; // Servidor WebSocket
 
     const historyEl = document.getElementById("history");
     const inputEl = document.getElementById("input");
@@ -285,7 +285,7 @@
       addMessage("you", text);
       inputEl.value = "";
 
-      if(USE_WEBSOCKET && window.ws && ws.readyState === WebSocket.OPEN){
+      if (USE_WEBSOCKET && ws && ws.readyState === WebSocket.OPEN) {
         ws.send(text);
       } else {
         // Modo MOCK: simula respuesta mientras no haya backend
