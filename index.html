@@ -6,279 +6,158 @@
   <title>Cliente Chat — Erick</title>
   <style>
     :root{
-      --bg:#0f1115;
-      --panel:#151922;
-      --panel-2:#10141b;
-      --text:#e8ebf0;
-      --muted:#aab2c0;
-      --accent:#4f8cff;
-      --accent-2:#7bd88a;
-      --danger:#ff6b6b;
-      --radius:16px;
-      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --bg:#0f1115; --panel:#151922; --panel-2:#10141b; --text:#e8ebf0; --muted:#aab2c0;
+      --accent:#4f8cff; --accent-2:#7bd88a; --danger:#ff6b6b; --radius:16px; --shadow: 0 10px 30px rgba(0,0,0,.35);
     }
     *{box-sizing:border-box}
     html,body{height:100%}
     body{
-      margin:0;
-      background:linear-gradient(120deg,#0e1320 0%, #0f1115 40%, #0b0f17 100%);
-      color:var(--text);
-      font:16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial;
+      margin:0; background:linear-gradient(120deg,#0e1320 0%, #0f1115 40%, #0b0f17 100%);
+      color:var(--text); font:16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial;
     }
-
-    /* Layout principal: columna izquierda ocupa todo (enfocado a tu requisito) */
-    .app{
-      height:100%;
-      display:grid;
-      grid-template-rows:auto 1fr auto;
-      grid-template-columns: minmax(320px, 1200px);
-      justify-content:start; /* queda a la izquierda */
-      padding:20px;
-      gap:16px;
-    }
-
-    /* Header con GIF grande a la izquierda */
-    .header{
-      display:grid;
-      grid-template-columns: minmax(280px, 420px) 1fr;
-      gap:16px;
-      align-items:stretch;
-      width:100%;
-    }
-    .gif-wrap{
-      background:var(--panel);
-      border-radius:var(--radius);
-      box-shadow:var(--shadow);
-      overflow:hidden;
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      min-height:240px; /* grande */
-      border:1px solid #1e2431;
-    }
-    .gif-wrap img{
-      width:100%;
-      height:100%;
-      object-fit:cover;
-      display:block;
-    }
-    .title-card{
-      background:var(--panel-2);
-      border-radius:var(--radius);
-      padding:20px;
-      border:1px solid #1b2130;
-      display:flex;
-      flex-direction:column;
-      justify-content:center;
-      gap:8px;
-      box-shadow:var(--shadow);
-    }
-    .title-card h1{
-      margin:0;
-      font-size:28px;
-      letter-spacing:.2px;
-    }
+    .app{height:100%; display:grid; grid-template-rows:auto 1fr auto; grid-template-columns: minmax(320px, 1200px); justify-content:start; padding:20px; gap:16px;}
+    .header{display:grid; grid-template-columns: minmax(280px, 420px) 1fr; gap:16px; align-items:stretch; width:100%;}
+    .gif-wrap{background:var(--panel); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:240px; border:1px solid #1e2431;}
+    .gif-wrap img{width:100%; height:100%; object-fit:cover; display:block;}
+    .title-card{background:var(--panel-2); border-radius:var(--radius); padding:20px; border:1px solid #1b2130; display:flex; flex-direction:column; justify-content:center; gap:8px; box-shadow:var(--shadow);}
+    .title-card h1{ margin:0; font-size:28px; letter-spacing:.2px;}
     .title-card p{margin:0;color:var(--muted)}
+    .history{background:var(--panel); border-radius:var(--radius); border:1px solid #1e2431; min-height:46vh; max-height:58vh; overflow:auto; padding:16px 12px; box-shadow:var(--shadow); scroll-behavior:smooth;}
+    .msg{ display:flex; gap:12px; margin:10px 6px; align-items:flex-start; }
+    .bubble{ padding:12px 14px; border-radius:14px; max-width:85ch; white-space:pre-wrap; word-wrap:break-word; border:1px solid #22293a; }
+    .you .bubble{ background:#0f1521; border-color:#1f2a44;}
+    .erick .bubble{ background:#111a28; border-color:#213152;}
+    .role{ font-size:12px; color:var(--muted); margin-left:6px; }
+    .time{ font-size:11px; color:#8892a6; margin-top:6px;}
+    .composer{ position:sticky; bottom:0; background:linear-gradient(180deg, rgba(10,14,22,0.0) 0%, rgba(10,14,22,0.8) 30%, rgba(10,14,22,1) 100%); padding-top:8px;}
+    .composer-inner{ display:grid; grid-template-columns: 1fr auto; gap:10px; align-items:end;}
+    .input-wrap{ background:var(--panel); border-radius:20px; border:1px solid #1e2431; padding:10px 12px; display:flex; gap:10px; align-items:center; box-shadow:var(--shadow);}
+    textarea{ width:100%; height:80px; resize:vertical; min-height:64px; max-height:240px; background:transparent; border:0; color:var(--text); outline:none; font:16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial;}
+    .send-btn{ height:80px; padding:0 24px; border-radius:16px; border:1px solid #24406f; background:linear-gradient(180deg, #3a6ff7, #2a57c6); color:white; font-weight:600; letter-spacing:.2px; cursor:pointer; transition:.15s transform ease, .15s filter ease, .15s box-shadow ease; box-shadow:0 10px 20px rgba(79,140,255,.25);}
+    .send-btn:hover{ filter:brightness(1.05) } .send-btn:active{ transform:translateY(1px) }
+    @media (max-width: 840px){ .header{ grid-template-columns: 1fr; } .gif-wrap{ min-height:200px } .title-card h1{ font-size:22px } .history{ min-height:40vh; max-height:52vh; } .send-btn{ height:64px; padding:0 18px; } textarea{ height:64px; } }
 
-    /* Historial grande, a la izquierda, debajo del GIF */
-    .history{
-      background:var(--panel);
-      border-radius:var(--radius);
-      border:1px solid #1e2431;
-      min-height:46vh; /* grande */
-      max-height:58vh;
-      overflow:auto;
-      padding:16px 12px;
-      box-shadow:var(--shadow);
-      scroll-behavior:smooth;
-    }
-    .msg{
-      display:flex;
-      gap:12px;
-      margin:10px 6px;
-      align-items:flex-start;
-    }
-    .bubble{
-      padding:12px 14px;
-      border-radius:14px;
-      max-width:85ch;
-      white-space:pre-wrap;
-      word-wrap:break-word;
-      border:1px solid #22293a;
-    }
-    .you .bubble{
-      background:#0f1521;
-      border-color:#1f2a44;
-    }
-    .erick .bubble{
-      background:#111a28;
-      border-color:#213152;
-    }
-    .role{
-      font-size:12px;
-      color:var(--muted);
-      margin-left:6px;
-    }
-    .time{
-      font-size:11px;
-      color:#8892a6;
-      margin-top:6px;
-    }
-
-    /* Barra inferior grande y horizontal */
-    .composer{
-      position:sticky;
-      bottom:0;
-      background:linear-gradient(180deg, rgba(10,14,22,0.0) 0%, rgba(10,14,22,0.8) 30%, rgba(10,14,22,1) 100%);
-      padding-top:8px;
-    }
-    .composer-inner{
-      display:grid;
-      grid-template-columns: 1fr auto;
-      gap:10px;
-      align-items:end;
-    }
-    .input-wrap{
-      background:var(--panel);
-      border-radius:20px;
-      border:1px solid #1e2431;
-      padding:10px 12px;
-      display:flex;
-      gap:10px;
-      align-items:center;
-      box-shadow:var(--shadow);
-    }
-    textarea{
-      width:100%;
-      height:80px; /* grande */
-      resize:vertical;
-      min-height:64px;
-      max-height:240px;
-      background:transparent;
-      border:0;
-      color:var(--text);
-      outline:none;
-      font:16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial;
-    }
-    .send-btn{
-      height:80px; /* coincide con el textarea */
-      padding:0 24px;
-      border-radius:16px;
-      border:1px solid #24406f;
-      background:linear-gradient(180deg, #3a6ff7, #2a57c6);
-      color:white;
-      font-weight:600;
-      letter-spacing:.2px;
-      cursor:pointer;
-      transition:.15s transform ease, .15s filter ease, .15s box-shadow ease;
-      box-shadow:0 10px 20px rgba(79,140,255,.25);
-    }
-    .send-btn:hover{ filter:brightness(1.05) }
-    .send-btn:active{ transform:translateY(1px) }
-
-    /* Responsive: en móvil apilamos todo */
-    @media (max-width: 840px){
-      .header{
-        grid-template-columns: 1fr;
-      }
-      .gif-wrap{ min-height:200px }
-      .title-card h1{ font-size:22px }
-      .history{
-        min-height:40vh;
-        max-height:52vh;
-      }
-      .send-btn{
-        height:64px;
-        padding:0 18px;
-      }
-      textarea{
-        height:64px;
-      }
-    }
+    /* Modales de fallback */
+    .modal{ position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.6); z-index:9999; }
+    .modal.open{ display:flex; }
+    .modal-card{ width:min(1000px, 96vw); height:min(760px, 92vh); background:#0b0f17; border-radius:20px; border:1px solid #223; box-shadow:var(--shadow); overflow:hidden; display:flex; flex-direction:column; }
+    .modal-head{ display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border-bottom:1px solid #223; background:#0e1320;}
+    .modal-head h3{ margin:0; font-size:16px; color:#cfe1ff; }
+    .modal-head button{ background:#182036; color:#cfe1ff; border:1px solid #294; border-radius:10px; padding:6px 10px; cursor:pointer; }
+    .modal-body{ flex:1; } .modal-body iframe{ width:100%; height:100%; border:0; background:#0b0f17; }
   </style>
 </head>
 <body>
   <main class="app">
-    <!-- Encabezado con GIF grande a la izquierda -->
     <section class="header">
       <div class="gif-wrap">
-        <!-- Cambia el src por tu GIF -->
         <img src="i-robot-can-you.gif" alt="GIF de cabecera">
       </div>
       <div class="title-card">
         <h1>Chat con <span style="color:var(--accent)">Erick</span></h1>
-        <p>Escribe abajo y presiona <strong>Enter</strong> para enviar. Usa <strong>Shift+Enter</strong> para salto de línea.</p>
+        <p>Escribe abajo y presiona <strong>Enter</strong>. Puedes decir: “Juguemos ajeddrez” o “vamos a jugar juego de tres rayas”.</p>
         <p class="role">Cliente TCP ⇄ Servidor Python (interfaz HTML)</p>
       </div>
     </section>
 
-    <!-- Historial de conversación (grande, scrollable) -->
     <section id="history" class="history" aria-live="polite" aria-label="Historial de conversación">
-      <!-- Mensaje de bienvenida -->
       <div class="msg erick">
         <div class="bubble">
           <div class="role">Erick</div>
-          <div>¡Hola! Soy Erick. Pregúntame algo o pide una operación (0–10) como “dos más tres”.</div>
+          <div>Estoy listo. Pruébame con operaciones (0–10) o dispara un juego 😉</div>
           <div class="time" id="welcome-time"></div>
         </div>
       </div>
     </section>
 
-    <!-- Barra inferior para escribir (grande y horizontal) -->
     <section class="composer">
       <div class="composer-inner">
-        <div class="input-wrap">
-          <textarea id="input" placeholder="Escribe tu pregunta..."></textarea>
-        </div>
+        <div class="input-wrap"><textarea id="input" placeholder="Escribe tu pregunta..."></textarea></div>
         <button id="send" class="send-btn" title="Enviar (Enter)">Enviar</button>
       </div>
     </section>
   </main>
 
+  <!-- Modal Ajedrez -->
+  <div id="modalChess" class="modal" role="dialog" aria-modal="true" aria-label="Juego de ajedrez">
+    <div class="modal-card">
+      <div class="modal-head"><h3>Ajedrez — Minimax α-β</h3><button data-close="#modalChess">Cerrar</button></div>
+      <div class="modal-body"><iframe id="chessFrame" src="about:blank"></iframe></div>
+    </div>
+  </div>
+
+  <!-- Modal Tres en raya -->
+  <div id="modalTTT" class="modal" role="dialog" aria-modal="true" aria-label="Juego de tres en raya">
+    <div class="modal-card">
+      <div class="modal-head"><h3>Tres en raya — Minimax</h3><button data-close="#modalTTT">Cerrar</button></div>
+      <div class="modal-body"><iframe id="tttFrame" src="about:blank"></iframe></div>
+    </div>
+  </div>
+
   <script>
-    // =============================
-    // Configuración / Mock
-    // =============================
-    const USE_WEBSOCKET = true; // Ponlo en true cuando tengas un puente WS
-    const WS_URL = "ws://127.0.0.1:12346"; // Servidor WebSocket
+    const USE_WEBSOCKET = true;
+    const WS_URL = "ws://127.0.0.1:12346";
 
     const historyEl = document.getElementById("history");
     const inputEl = document.getElementById("input");
     const sendBtn = document.getElementById("send");
-
     document.getElementById("welcome-time").textContent = new Date().toLocaleString();
-
-    // Auto focus
     setTimeout(()=> inputEl.focus(), 300);
 
-    // Render helpers
     function addMessage(role, text){
       const msg = document.createElement("div");
       msg.className = "msg " + (role === "you" ? "you" : "erick");
-
       const bubble = document.createElement("div");
       bubble.className = "bubble";
-
       const who = document.createElement("div");
       who.className = "role";
       who.textContent = role === "you" ? "Tú" : "Erick";
-
       const content = document.createElement("div");
       content.textContent = text;
-
       const time = document.createElement("div");
       time.className = "time";
       time.textContent = new Date().toLocaleTimeString();
-
-      bubble.appendChild(who);
-      bubble.appendChild(content);
-      bubble.appendChild(time);
+      bubble.appendChild(who); bubble.appendChild(content); bubble.appendChild(time);
       msg.appendChild(bubble);
       historyEl.appendChild(msg);
       historyEl.scrollTop = historyEl.scrollHeight;
     }
 
-    // Envío
+    // Helpers abrir nueva pestaña o modal (fallback)
+    function tryOpen(url){
+      const w = window.open(url, "_blank");
+      return w && !w.closed;
+    }
+    function openInModal(modalSel, iframeSel, url){
+      const modal = document.querySelector(modalSel);
+      const frame = document.querySelector(iframeSel);
+      frame.src = url; modal.classList.add('open');
+    }
+    document.querySelectorAll('[data-close]').forEach(btn=>{
+      btn.addEventListener('click', (e)=>{
+        const sel = e.currentTarget.getAttribute('data-close');
+        const modal = document.querySelector(sel);
+        const iframe = modal.querySelector('iframe');
+        iframe.src = 'about:blank';
+        modal.classList.remove('open');
+      });
+    });
+
+    function handleCommandOrText(text){
+      if (typeof text !== 'string') return false;
+      if (text.startsWith('[CMD]OPEN_CHESS')){
+        const ok = tryOpen('chess.html'); if(!ok) openInModal('#modalChess','#chessFrame','chess.html');
+        addMessage("erick", "Abrí el tablero de ajedrez (minimax α-β). ¡Juegas blancas!");
+        return true;
+      }
+      if (text.startsWith('[CMD]OPEN_TTT')){
+        const ok = tryOpen('ttt.html'); if(!ok) openInModal('#modalTTT','#tttFrame','ttt.html');
+        addMessage("erick", "Abrí el juego de tres en raya (gato) con IA minimax. ¡Tú eres X!");
+        return true;
+      }
+      return false;
+    }
+
     function sendCurrent(){
       const text = inputEl.value.trim();
       if(!text) return;
@@ -288,33 +167,32 @@
       if (USE_WEBSOCKET && ws && ws.readyState === WebSocket.OPEN) {
         ws.send(text);
       } else {
-        // Modo MOCK: simula respuesta mientras no haya backend
         setTimeout(()=>{
-          // Si parece operación simple, “resuelve” de forma decorativa
+          if (/(ajed+rez|juguemos)/i.test(text)){ handleCommandOrText('[CMD]OPEN_CHESS'); return; }
+          if (/(tres\s*rayas|gato|tic\s*tac\s*toe|tateti)/i.test(text)){ handleCommandOrText('[CMD]OPEN_TTT'); return; }
           const res = trySimpleOp(text);
           addMessage("erick", res ?? "Esto es una respuesta simulada. Conecta el WebSocket para hablar con el servidor real.");
-        }, 300);
+        }, 250);
       }
     }
 
     sendBtn.addEventListener("click", sendCurrent);
     inputEl.addEventListener("keydown", (e)=>{
       if(e.key === "Enter" && !e.shiftKey){
-        e.preventDefault();
-        sendCurrent();
+        e.preventDefault(); sendCurrent();
       }
     });
 
-    // =============================
-    // Conexión WebSocket (cuando la actives)
-    // =============================
+    // WebSocket
     let ws = null;
     if (USE_WEBSOCKET && "WebSocket" in window){
       try {
         ws = new WebSocket(WS_URL);
         ws.addEventListener("open", ()=> addMessage("erick", "Conectado a WebSocket."));
         ws.addEventListener("message", (ev)=>{
-          addMessage("erick", ev.data ?? "");
+          if (!handleCommandOrText(ev.data)){
+            addMessage("erick", ev.data ?? "");
+          }
         });
         ws.addEventListener("close", ()=> addMessage("erick", "Conexión cerrada."));
         ws.addEventListener("error", ()=> addMessage("erick", "Error de WebSocket."));
@@ -323,62 +201,33 @@
       }
     }
 
-    // =============================
-    // Utilidad mock: operar 0–10
-    // =============================
-    const NUMS = {
-      "cero":0,"uno":1,"dos":2,"tres":3,"cuatro":4,
-      "cinco":5,"seis":6,"siete":7,"ocho":8,"nueve":9,"diez":10
-    };
+    // Mock 0–10 (igual que antes)
+    const NUMS = {"cero":0,"uno":1,"dos":2,"tres":3,"cuatro":4,"cinco":5,"seis":6,"siete":7,"ocho":8,"nueve":9,"diez":10};
     const OPS = {"mas":"+","+":"+","menos":"-","-":"-","por":"*","x":"*","*":"*","entre":"/","/":"/"};
-
     function trySimpleOp(s){
       const t = normalize(s);
       const tokens = t.split(/\s+/).filter(Boolean);
       const n = tokens.length;
-
-      function toNum(tok){
-        if(/^\d+$/.test(tok)){
-          const v = parseInt(tok,10);
-          return (0<=v && v<=10) ? v : null;
-        }
-        return (tok in NUMS) ? NUMS[tok] : null;
-      }
+      function toNum(tok){ if(/^\d+$/.test(tok)){ const v=parseInt(tok,10); return (0<=v && v<=10) ? v : null; } return (tok in NUMS) ? NUMS[tok] : null; }
       function toOp(tok){ return OPS[tok] || null; }
-
       for(let i=0;i<n;i++){
-        const a = toNum(tokens[i]);
-        if(a==null) continue;
+        const a = toNum(tokens[i]); if(a==null) continue;
         for(let j=i+1;j<n;j++){
-          const op = toOp(tokens[j]);
-          if(!op) continue;
+          const op = toOp(tokens[j]); if(!op) continue;
           for(let k=j+1;k<n;k++){
-            const b = toNum(tokens[k]);
-            if(b==null) continue;
+            const b = toNum(tokens[k]); if(b==null) continue;
             let out=null;
-            if(op==="+") out=a+b;
-            if(op==="-") out=a-b;
-            if(op==="*") out=a*b;
-            if(op==="/"){
-              if(b===0) return "Error: división entre cero.";
-              out=a/b;
-            }
+            if(op==="+") out=a+b; if(op==="-") out=a-b; if(op==="*") out=a*b;
+            if(op==="/"){ if(b===0) return "Error: división entre cero."; out=a/b; }
             if(out!=null) return "El resultado es " + out;
           }
         }
       }
       return null;
     }
-
     function normalize(str){
-      const s = str
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g,"") // sin acentos
-        .replace(/[¿?¡!.,;:()\[\]{}]/g," ")
-        .replace(/\s+/g," ")
-        .trim();
-      return s;
+      return str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+        .replace(/[¿?¡!.,;:()\[\]{}]/g," ").replace(/\s+/g," ").trim();
     }
   </script>
 </body>

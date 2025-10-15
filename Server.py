@@ -200,6 +200,29 @@ def eliza_responder(user_text: str) -> str:
     return "¿Puedes explicarlo de otra forma?"
 
 # =========================
+#   Disparadores de juegos
+# =========================
+def dispara_ajedrez(frase: str) -> bool:
+    t = normaliza_texto(frase)
+    return bool(re.search(r"\bjug(u|a|e)\w*\b.*\bajed+d?rez\b", t)) or \
+           bool(re.search(r"\bajed+d?rez\b", t) and re.search(r"\bjuguemos?\b|\bjugar\b|\bquiero\b", t))
+
+def dispara_tres_rayas(frase: str) -> bool:
+    """
+    Detecta 'tres rayas', 'gato', 'tic tac toe', 'tateti', etc.
+    """
+    t = normaliza_texto(frase)
+    patrones = [
+        r"\b(tres\s+rayas)\b",
+        r"\b(juego\s+de\s+tres\s+rayas)\b",
+        r"\b(gato)\b",
+        r"\b(tic\s*tac\s*toe)\b",
+        r"\b(ta\-?te\-?ti|tateti)\b",
+        r"\b(juguemos?|vamos)\b.*\b(gato|tres\s+rayas|tic\s*tac\s*toe|tateti)\b"
+    ]
+    return any(re.search(p, t) for p in patrones)
+
+# =========================
 #   Servidor TCP
 # =========================
 HOST = "127.0.0.1"
@@ -220,6 +243,14 @@ while True:
             if not data:
                 break
             pregunta = data.decode("utf-8").strip()
+
+            # 0) Disparadores de juegos
+            if dispara_ajedrez(pregunta):
+                cliente.send("[CMD]OPEN_CHESS".encode("utf-8"))
+                continue
+            if dispara_tres_rayas(pregunta):
+                cliente.send("[CMD]OPEN_TTT".encode("utf-8"))
+                continue
 
             # 1) Operación
             res = resolver_operacion(pregunta)

@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajedrez — Minimax α-β</title>
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#131a25; --grid:#182233; --text:#e8ebf0; --accent:#4f8cff;
+    --light:#cde; --dark:#234; --hi:#72a0ff; --warn:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,Segoe UI,Roboto,Inter,Arial}
+  .wrap{max-width:1080px;margin:24px auto;padding:0 16px;display:grid;gap:16px;grid-template-columns: 1fr 340px;}
+  .board{
+    width:min(90vw, 720px); aspect-ratio:1/1; background:var(--grid);
+    display:grid; grid-template-columns:repeat(8,1fr); border:1px solid #2a3650; border-radius:12px; overflow:hidden;
+    user-select:none;
+  }
+  .sq{display:flex;align-items:center;justify-content:center;font-size:38px; cursor:pointer}
+  .light{background:#dbe6ff10}
+  .dark{background:#0e1624}
+  .sq.sel{outline:3px solid var(--hi) inset}
+  .sq.move{box-shadow:inset 0 0 0 3px rgba(114,160,255,.6)}
+  .sq.cap{box-shadow:inset 0 0 0 3px rgba(255,107,107,.6)}
+  .side{background:var(--panel);border:1px solid #21304a;border-radius:12px;padding:12px}
+  .side h2{margin:0 0 8px 0;font-size:18px;color:#cfe1ff}
+  .row{display:flex;gap:8px;align-items:center;margin:6px 0}
+  button{
+    background:#1a2844;color:#cfe1ff;border:1px solid #2f4b7d;border-radius:10px;padding:8px 12px;cursor:pointer
+  }
+  button:hover{filter:brightness(1.05)}
+  .log{height:300px;overflow:auto;background:#0f1524;border:1px solid #20304c;border-radius:10px;padding:8px;font-family:ui-monospace,Consolas,monospace}
+  .mat{color:#ffb3b3}
+  .eval{color:#a5ffb3}
+  .hint{font-size:13px;color:#aabbd4}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div>
+      <div id="board" class="board" aria-label="Tablero de ajedrez"></div>
+    </div>
+    <aside class="side">
+      <h2>Ajedrez IA (minimax α-β)</h2>
+      <div class="row">
+        <button id="new">Nueva partida</button>
+        <button id="undo">Deshacer</button>
+      </div>
+      <div class="row">
+        <label>Profundidad IA:</label>
+        <select id="depth">
+          <option>2</option>
+          <option selected>3</option>
+          <option>4</option>
+        </select>
+      </div>
+      <div class="row hint">Juegas con <b>blancas</b>. No hay enroque ni en-passant. Promoción a dama.</div>
+      <div id="status" class="row">Turno: Blancas</div>
+      <div class="row"><b>Evaluación:</b> <span id="eval">0.00</span></div>
+      <div class="row"><b>Movidas:</b></div>
+      <div id="log" class="log"></div>
+    </aside>
+  </div>
+
+<script>
+/* ===========================
+   Representación y utilidades
+   =========================== */
+const EMPTY = '.';
+// Tablero inicial (desde blancas abajo, notación simple)
+function startPosition(){
+  return [
+    ['r','n','b','q','k','b','n','r'],
+    ['p','p','p','p','p','p','p','p'],
+    ['.','.','.','.','.','.','.','.'],
+    ['.','.','.','.','.','.','.','.'],
+    ['.','.','.','.','.','.','.','.'],
+    ['.','.','.','.','.','.','.','.'],
+    ['P','P','P','P','P','P','P','P'],
+    ['R','N','B','Q','K','B','N','R'],
+  ];
+}
+// utilidades
+function cloneBoard(b){ return b.map(row => row.slice()); }
+function inBounds(r,c){ return r>=0 && r<8 && c>=0 && c<8; }
+function isWhite(p){ return p>='A' && p<='Z'; }
+function isBlack(p){ return p>='a' && p<='z'; }
+function sideOf(p){ return isWhite(p) ? 'W' : (isBlack(p) ? 'B' : null); }
+function algebra(r,c){ return 'abcdefgh'[c] + (8-r); }
+
+const PIECE_VALUES = {
+  'P':100, 'N':320, 'B':330, 'R':500, 'Q':900, 'K':20000
+};
+function pieceValue(p){
+  const up = p.toUpperCase();
+  return (PIECE_VALUES[up]||0) * (isWhite(p)?1:-1);
+}
+// Tablas simples de casillas (bonus de centralización) — mismas para N,B,R,Q
+const PST = [
+  [ 0, 5, 5, 5, 5, 5, 5, 0],
+  [ 5,10,10,10,10,10,10, 5],
+  [ 5,10,15,15,15,15,10, 5],
+  [ 5,10,15,20,20,15,10, 5],
+  [ 5,10,15,20,20,15,10, 5],
+  [ 5,10,15,15,15,15,10, 5],
+  [ 5,10,10,10,10,10,10, 5],
+  [ 0, 5, 5, 5, 5, 5, 5, 0],
+];
+function pstBonus(p, r, c){
+  let s = PST[r][c];
+  return (isWhite(p)? s : -s);
+}
+
+function evaluate(board){
+  let score = 0;
+  for (let r=0;r<8;r++){
+    for (let c=0;c<8;c++){
+      const p = board[r][c];
+      if (p===EMPTY) continue;
+      score += pieceValue(p);
+      const up = p.toUpperCase();
+      if (up!=='P' && up!=='K') score += pstBonus(p, r, c); // no para peón/rey
+      // peones más avanzados un pelín mejor
+      if (up==='P') score += (isWhite(p)? (6-r)*2 : (r-1)*-2);
+    }
+  }
+  return score/100.0; // peón = 1.00
+}
+
+/* ===========================
+   Generación de movimientos
+   (sin enroque ni en-passant)
+   =========================== */
+const KN_DIRS = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+const BS_DIRS = [[-1,-1],[-1,1],[1,-1],[1,1]];
+const RK_DIRS = [[-1,0],[1,0],[0,-1],[0,1]];
+const K_DIRS  = [...BS_DIRS, ...RK_DIRS];
+
+function genMoves(board, color){ // color 'W' o 'B'
+  const moves = [];
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const p = board[r][c];
+      if (p===EMPTY) continue;
+      if ((color==='W' && !isWhite(p)) || (color==='B' && !isBlack(p))) continue;
+      const up = p.toUpperCase();
+      if (up==='P'){
+        genPawn(board, r, c, moves);
+      } else if (up==='N'){
+        addSteps(board, r, c, KN_DIRS, false, moves);
+      } else if (up==='B'){
+        addSteps(board, r, c, BS_DIRS, true, moves);
+      } else if (up==='R'){
+        addSteps(board, r, c, RK_DIRS, true, moves);
+      } else if (up==='Q'){
+        addSteps(board, r, c, K_DIRS, true, moves);
+      } else if (up==='K'){
+        addSteps(board, r, c, K_DIRS, false, moves);
+      }
+    }
+  }
+  // filtrar movimientos que dejan al propio rey en jaque
+  return moves.filter(m => {
+    const b2 = makeMove(board, m);
+    return !isKingInCheck(b2, color);
+  });
+}
+
+function genPawn(board, r, c, out){
+  const p = board[r][c];
+  const white = isWhite(p);
+  const dir = white ? -1 : 1;
+  const start = white ? 6 : 1;
+  const last  = white ? 0 : 7;
+
+  // avanzar
+  const r1 = r+dir;
+  if (inBounds(r1,c) && board[r1][c]===EMPTY){
+    pushMove(r,c,r1,c,false,out, last);
+    // doble paso
+    const r2 = r+2*dir;
+    if (r===start && board[r2][c]===EMPTY) pushMove(r,c,r2,c,false,out,last);
+  }
+  // capturas
+  for (const dc of [-1,1]){
+    const cc = c+dc;
+    if (!inBounds(r1,cc)) continue;
+    const target = board[r1][cc];
+    if (target!==EMPTY && sideOf(target)!==sideOf(p)){
+      pushMove(r,c,r1,cc,true,out, last);
+    }
+  }
+}
+function pushMove(fr,fc,tr,tc,isCap,out,lastRank){
+  const promo = (tr===lastRank)? 'Q' : null;
+  out.push({fr,fc,tr,tc,isCap,promo});
+}
+function addSteps(board,r,c,dirs,repeat,out){
+  const p = board[r][c];
+  for (const [dr,dc] of dirs){
+    let rr=r+dr, cc=c+dc;
+    while (inBounds(rr,cc)){
+      const t = board[rr][cc];
+      if (t===EMPTY){
+        out.push({fr:r,fc:c,tr:rr,tc:cc,isCap:false,promo:null});
+      } else {
+        if (sideOf(t)!==sideOf(p)) out.push({fr:r,fc:c,tr:rr,tc:cc,isCap:true,promo:null});
+        break;
+      }
+      if (!repeat) break;
+      rr+=dr; cc+=dc;
+    }
+  }
+}
+
+/* ===========================
+   Verificación de jaque
+   =========================== */
+function findKing(board, color){
+  const k = (color==='W')? 'K':'k';
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(board[r][c]===k) return [r,c];
+  return null;
+}
+function isSquareAttacked(board, r, c, byColor){
+  // generar todos los movimientos de byColor y ver si alguno termina en (r,c)
+  const moves = genPseudo(board, byColor);
+  return moves.some(m => m.tr===r && m.tc===c);
+}
+function genPseudo(board, color){
+  // movimientos sin filtrar auto-jaques (para comprobar ataques)
+  const moves = [];
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const p = board[r][c];
+      if (p===EMPTY) continue;
+      if ((color==='W' && !isWhite(p)) || (color==='B' && !isBlack(p))) continue;
+      const up = p.toUpperCase();
+      if (up==='P'){
+        const dir = isWhite(p)? -1:1;
+        const r1=r+dir;
+        for (const dc of [-1,1]){
+          const cc=c+dc;
+          if (inBounds(r1,cc)){
+            const t = board[r1][cc];
+            if (t!==EMPTY && sideOf(t)!==sideOf(p)){
+              moves.push({fr:r,fc:c,tr:r1,tc:cc,isCap:true,promo:null});
+            }
+          }
+        }
+      } else if (up==='N'){ addSteps(board,r,c,KN_DIRS,false,moves); }
+      else if (up==='B'){ addSteps(board,r,c,BS_DIRS,true,moves); }
+      else if (up==='R'){ addSteps(board,r,c,RK_DIRS,true,moves); }
+      else if (up==='Q'){ addSteps(board,r,c,K_DIRS,true,moves); }
+      else if (up==='K'){ addSteps(board,r,c,K_DIRS,false,moves); }
+    }
+  }
+  return moves;
+}
+function isKingInCheck(board, color){
+  const kc = findKing(board, color);
+  if (!kc) return true; // rey capturado (estado ilegal) => considerar jaque
+  const [r,c] = kc;
+  const opp = (color==='W')? 'B':'W';
+  return isSquareAttacked(board, r, c, opp);
+}
+
+/* ===========================
+   Aplicar movimiento
+   =========================== */
+function makeMove(board, m){
+  const b2 = cloneBoard(board);
+  const p = b2[m.fr][m.fc];
+  b2[m.fr][m.fc] = EMPTY;
+  if (m.promo && (p==='P' || p==='p')){
+    b2[m.tr][m.tc] = isWhite(p)? 'Q':'q';
+  } else {
+    b2[m.tr][m.tc] = p;
+  }
+  return b2;
+}
+
+/* ===========================
+   Minimax con poda alfa-beta
+   =========================== */
+function minimax(board, depth, alpha, beta, maximizingPlayer){ // true = blancas
+  // evaluación terminal
+  const color = maximizingPlayer ? 'W':'B';
+  const legal = genMoves(board, color);
+  if (depth===0 || legal.length===0){
+    // mate o tablas: si no hay legal y el rey está en jaque => gran pérdida
+    if (legal.length===0){
+      const inCheck = isKingInCheck(board, color);
+      const base = evaluate(board);
+      if (inCheck) return maximizingPlayer ? -9999 : 9999;
+      return base; // ahogado ≈ evaluación estática
+    }
+    return evaluate(board);
+  }
+
+  if (maximizingPlayer){
+    let value = -Infinity;
+    for (const m of legal){
+      const val = minimax(makeMove(board,m), depth-1, alpha, beta, false);
+      if (val>value) value=val;
+      if (value>alpha) alpha=value;
+      if (alpha>=beta) break; // poda
+    }
+    return value;
+  } else {
+    let value = Infinity;
+    for (const m of legal){
+      const val = minimax(makeMove(board,m), depth-1, alpha, beta, true);
+      if (val<value) value=val;
+      if (value<beta) beta=value;
+      if (alpha>=beta) break; // poda
+    }
+    return value;
+  }
+}
+
+function bestMove(board, forColor, depth){
+  const maximizing = (forColor==='W');
+  const legal = genMoves(board, forColor);
+  if (legal.length===0) return null;
+  let best = null;
+  let bestVal = maximizing ? -Infinity : Infinity;
+
+  // ordenamiento simple: capturas primero (ayuda a podar)
+  legal.sort((a,b)=> (b.isCap?1:0) - (a.isCap?1:0));
+
+  for (const m of legal){
+    const val = minimax(makeMove(board,m), depth-1, -Infinity, Infinity, !maximizing);
+    if (maximizing){
+      if (val>bestVal){ bestVal=val; best=m; }
+    } else {
+      if (val<bestVal){ bestVal=val; best=m; }
+    }
+  }
+  return {move:best, score:bestVal};
+}
+
+/* ===========================
+   UI / Juego
+   =========================== */
+const boardEl = document.getElementById('board');
+const logEl   = document.getElementById('log');
+const statusEl= document.getElementById('status');
+const evalEl  = document.getElementById('eval');
+const depthSel= document.getElementById('depth');
+const btnNew  = document.getElementById('new');
+const btnUndo = document.getElementById('undo');
+
+let board = startPosition();
+let turn = 'W'; // 'W' blancas, 'B' negras
+let sel = null; // {r,c}
+let history = [];
+
+function render(){
+  boardEl.innerHTML = '';
+  for (let r=0;r<8;r++){
+    for (let c=0;c<8;c++){
+      const sq = document.createElement('div');
+      sq.className = 'sq ' + ((r+c)%2===0 ? 'light' : 'dark');
+      sq.dataset.r=r; sq.dataset.c=c;
+      const p = board[r][c];
+      sq.textContent = pieceToGlyph(p);
+      boardEl.appendChild(sq);
+    }
+  }
+  statusEl.textContent = 'Turno: ' + (turn==='W' ? 'Blancas':'Negras');
+  evalEl.textContent = evaluate(board).toFixed(2);
+}
+
+function pieceToGlyph(p){
+  // set básico unicode
+  switch(p){
+    case 'K': return '♔'; case 'Q': return '♕'; case 'R': return '♖';
+    case 'B': return '♗'; case 'N': return '♘'; case 'P': return '♙';
+    case 'k': return '♚'; case 'q': return '♛'; case 'r': return '♜';
+    case 'b': return '♝'; case 'n': return '♞'; case 'p': return '♟';
+    default: return '';
+  }
+}
+
+function highlightMoves(r,c){
+  clearHighlights();
+  const color = turn;
+  const legals = genMoves(board, color).filter(m => m.fr===r && m.fc===c);
+  const children = boardEl.children;
+  for (const m of legals){
+    const idx = m.tr*8 + m.tc;
+    const cell = children[idx];
+    cell.classList.add(m.isCap ? 'cap':'move');
+  }
+}
+function clearHighlights(){
+  for (const el of boardEl.children){ el.classList.remove('sel','move','cap'); }
+}
+
+boardEl.addEventListener('click', (e)=>{
+  const target = e.target.closest('.sq');
+  if (!target) return;
+  const r = +target.dataset.r, c = +target.dataset.c;
+  const p = board[r][c];
+
+  if (turn!=='W'){ return; } // humano solo blancas
+
+  if (!sel){
+    // seleccionar pieza propia
+    if (p!==EMPTY && sideOf(p)==='W'){
+      sel = {r,c};
+      target.classList.add('sel');
+      highlightMoves(r,c);
+    }
+    return;
+  }
+
+  // intentar mover
+  const legal = genMoves(board,'W').find(m => m.fr===sel.r && m.fc===sel.c && m.tr===r && m.tc===c);
+  if (legal){
+    history.push(cloneBoard(board));
+    board = makeMove(board, legal);
+    log(`Blancas: ${algebra(legal.fr,legal.fc)}→${algebra(legal.tr,legal.tc)}`);
+    turn = 'B';
+    clearHighlights(); sel=null; render();
+    setTimeout(aiMove, 80);
+  } else {
+    // re-selección
+    clearHighlights();
+    if (p!==EMPTY && sideOf(p)==='W'){
+      sel={r,c}; target.classList.add('sel'); highlightMoves(r,c);
+    } else {
+      sel=null;
+    }
+  }
+});
+
+function aiMove(){
+  // si negras no tienen movimientos => mate o ahogado
+  const legal = genMoves(board,'B');
+  if (legal.length===0){
+    if (isKingInCheck(board,'B')) {
+      statusEl.innerHTML = '¡Jaque mate! <span class="mat">Ganan blancas</span>';
+    } else {
+      statusEl.textContent = 'Tablas por ahogado';
+    }
+    return;
+  }
+  const depth = parseInt(depthSel.value,10);
+  const best = bestMove(board,'B', depth);
+  if (!best || !best.move){
+    statusEl.textContent = 'Negras pasan (sin movimientos legales).';
+    turn = 'W'; return;
+  }
+  history.push(cloneBoard(board));
+  board = makeMove(board, best.move);
+  log(`Negras: ${algebra(best.move.fr,best.move.fc)}→${algebra(best.move.tr,best.move.tc)}  (eval ${best.score.toFixed(2)})`);
+  turn = 'W';
+  render();
+
+  // comprobar jaque mate a blancas
+  const wLegal = genMoves(board,'W');
+  if (wLegal.length===0){
+    if (isKingInCheck(board,'W')) {
+      statusEl.innerHTML = '¡Jaque mate! <span class="mat">Ganan negras</span>';
+    } else {
+      statusEl.textContent = 'Tablas por ahogado';
+    }
+  }
+}
+
+btnNew.addEventListener('click', ()=>{
+  board = startPosition(); turn='W'; history=[]; sel=null; clearHighlights(); logEl.textContent=''; render();
+});
+btnUndo.addEventListener('click', ()=>{
+  if (history.length>0){
+    board = history.pop();
+    turn = (turn==='W'?'B':'W');
+    render();
+  }
+});
+
+function log(s){
+  const t = `[${new Date().toLocaleTimeString()}] ${s}\n`;
+  logEl.textContent += t;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+// inicializar
+render();
+</script>
+</body>
+</html>
